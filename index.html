@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Block and Paddle</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: sans-serif;
+      background: #222;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+    }
+
+    canvas {
+      background: #000;
+      border: 2px solid #fff;
+      width: 90vw;
+      max-width: 400px;
+      height: auto;
+      aspect-ratio: 4 / 5;
+      touch-action: none;
+    }
+
+    .controls {
+      margin-top: 15px;
+    }
+
+    button {
+      padding: 10px 20px;
+      margin: 0 10px;
+      font-size: 16px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    #startBtn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      background-color: #4caf50;
+      color: white;
+    }
+
+    #pauseBtn {
+      background-color: #2196f3;
+      color: white;
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="gameCanvas" width="400" height="500"></canvas>
+
+  <div class="controls">
+    <div id="scoreDisplay" style="text-align: center;">Score: 0</div>
+    <button id="pauseBtn" style="display: none;">Pause</button>
+  </div>
+
+  <button id="startBtn">Start Game</button>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const paddle = {
+      width: 75,
+      height: 10,
+      x: (canvas.width - 75) / 2,
+      speed: 6,
+      dx: 0
+    };
+
+    const ball = {
+      x: canvas.width / 2,
+      y: canvas.height - 30,
+      radius: 8,
+      speed: 4,
+      dx: 4,
+      dy: -4
+    };
+
+    const brick = {
+      rowCount: 5,
+      columnCount: 5,
+      width: 70,
+      height: 20,
+      padding: 10,
+      offsetTop: 30,
+      offsetLeft: 15
+    };
+
+    let bricks = [];
+    let isRunning = false;
+    let animationId = null;
+
+    function initBricks() {
+      bricks = [];
+      for (let c = 0; c < brick.columnCount; c++) {
+        bricks[c] = [];
+        for (let r = 0; r < brick.rowCount; r++) {
+          bricks[c][r] = { x: 0, y: 0, status: 1 };
+        }
+      }
+    }
+
+    function drawBricks() {
+      for (let c = 0; c < brick.columnCount; c++) {
+        for (let r = 0; r < brick.rowCount; r++) {
+          const b = bricks[c][r];
+          if (b.status === 1) {
+            const brickX = c * (brick.width + brick.padding) + brick.offsetLeft;
+            const brickY = r * (brick.height + brick.padding) + brick.offsetTop;
+            b.x = brickX;
+            b.y = brickY;
+            ctx.beginPath();
+            ctx.rect(brickX, brickY, brick.width, brick.height);
+            ctx.fillStyle = "#00bcd4";
+            ctx.fill();
+            ctx.closePath();
+          }
+        }
+      }
+    }
+
+    function drawPaddle() {
+      ctx.beginPath();
+      ctx.rect(paddle.x, canvas.height - paddle.height - 10, paddle.width, paddle.height);
+      ctx.fillStyle = "#fff";
+      ctx.fill();
+      ctx.closePath();
+    }
+
+    function drawBall() {
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+      ctx.fillStyle = "#f44336";
+      ctx.fill();
+      ctx.closePath();
+    }
+
+    function movePaddle() {
+      paddle.x += paddle.dx;
+      if (paddle.x < 0) paddle.x = 0;
+      if (paddle.x + paddle.width > canvas.width) paddle.x = canvas.width - paddle.width;
+    }
+
+    function moveBall() {
+      ball.x += ball.dx;
+      ball.y += ball.dy;
+
+      if (ball.x + ball.radius > canvas.width || ball.x - ball.radius < 0) {
+        ball.dx *= -1;
+      }
+
+      if (ball.y - ball.radius < 0) {
+        ball.dy *= -1;
+      }
+
+      if (
+        ball.y + ball.radius > canvas.height - paddle.height - 10 &&
+        ball.x > paddle.x &&
+        ball.x < paddle.x + paddle.width
+      ) {
+        ball.dy = -ball.speed;
+      }
+
+      for (let c = 0; c < brick.columnCount; c++) {
+        for (let r = 0; r < brick.rowCount; r++) {
+          const b = bricks[c][r];
+          if (b.status === 1) {
+            if (
+              ball.x > b.x &&
+              ball.x < b.x + brick.width &&
+              ball.y > b.y &&
+              ball.y < b.y + brick.height
+            ) {
+              ball.dy *= -1;
+              b.status = 0;
+              checkWin();
+            }
+          }
+        }
+      }
+
+      if (ball.y + ball.radius > canvas.height) {
+        cancelAnimationFrame(animationId);
+        alert("Game Over");
+        document.location.reload();
+      }
+    }
+
+    function checkWin() {
+      let allCleared = true;
+      for (let c = 0; c < brick.columnCount; c++) {
+        for (let r = 0; r < brick.rowCount; r++) {
+          if (bricks[c][r].status === 1) {
+            allCleared = false;
+            break;
+          }
+        }
+      }
+      if (allCleared) {
+        cancelAnimationFrame(animationId);
+        alert("Game Cleared!");
+        document.location.reload();
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawBricks();
+      drawPaddle();
+      drawBall();
+      movePaddle();
+      moveBall();
+      animationId = requestAnimationFrame(draw);
+    }
+
+    // Keyboard control
+    document.addEventListener("keydown", e => {
+      if (e.key === "ArrowRight") {
+        paddle.dx = paddle.speed;
+      } else if (e.key === "ArrowLeft") {
+        paddle.dx = -paddle.speed;
+      }
+    });
+
+    document.addEventListener("keyup", e => {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        paddle.dx = 0;
+      }
+    });
+
+    // Touch control
+    let startX = null;
+    canvas.addEventListener("touchstart", e => {
+      startX = e.touches[0].clientX;
+    });
+
+    canvas.addEventListener("touchmove", e => {
+      const touchX = e.touches[0].clientX;
+      const diff = touchX - startX;
+      if (Math.abs(diff) > 20) {
+        paddle.dx = diff > 0 ? paddle.speed : -paddle.speed;
+      }
+    });
+
+    canvas.addEventListener("touchend", () => {
+      paddle.dx = 0;
+    });
+
+    // Buttons
+    const startBtn = document.getElementById("startBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+
+    startBtn.addEventListener("click", () => {
+      startBtn.style.display = "none";
+      pauseBtn.style.display = "inline-block";
+      initBricks();
+      isRunning = true;
+      draw();
+    });
+
+    pauseBtn.addEventListener("click", () => {
+      if (isRunning) {
+        cancelAnimationFrame(animationId);
+        isRunning = false;
+        pauseBtn.textContent = "Resume";
+      } else {
+        isRunning = true;
+        pauseBtn.textContent = "Pause";
+        draw();
+      }
+    });
+  </script>
+</body>
+</html>
